@@ -1,0 +1,12 @@
+{
+  "name": "bigfish-wechat-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Auditable WeChat to local AI and DeepSeek Harness social bridge",
+  "scripts": {
+    "check": "node scripts/verify-open-source.mjs",
+    "test": "node --test components/qq-bridge/tests/*.test.mjs"
+  },
+  "license": "MIT"
+}

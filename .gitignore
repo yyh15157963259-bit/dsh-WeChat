@@ -1,0 +1,52 @@
+# Runtime data
+state/
+logs/
+*.log
+*.jsonl
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.lock
+
+# Private configuration and credentials
+config/wechatagent.json
+config/owner-task-intents.json
+**/*token*.txt
+**/*token*.json
+**/.env
+**/.env.*
+!**/*.example.env
+
+# Dependencies and generated files
+node_modules/
+__pycache__/
+*.py[cod]
+*.obj
+*.pdb
+*.exe
+*.dll
+*.node
+*.zip
+*.wav
+*.mp3
+*.silk
+
+# Private media and output
+media/
+images/
+stickers/
+voices/
+outputs/
+work/
+*.docx
+*.pdf
+
+# Local backups
+*.bak
+*.bak-*
+*.orig
+*.tmp
+.DS_Store
+Thumbs.db

@@ -1,0 +1,2 @@
+DSH startup must run manage.ps1 to verify the actual WeChat login window.
+Listening ports and databaseAccounts alone are not evidence of a signed-in UI.

@@ -1,0 +1,6 @@
+{
+  "reader_base_url": "http://127.0.0.1:5031",
+  "reader_token": "<GENERATED_LOCAL_TOKEN>",
+  "self_wxid": "",
+  "onebot_ws_url": "ws://127.0.0.1:11229/ws"
+}

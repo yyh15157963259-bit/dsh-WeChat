@@ -1,0 +1,12 @@
+{
+  "wechatagent": "https://github.com/sourcepro5/WeChatAgent",
+  "qqBridge": "https://github.com/Derpyu520/qq-bridge",
+  "weflowCli": "https://github.com/zhuobichen/weflow-cli",
+  "deepSeekHarness": "https://github.com/deepseek-ai/deepseek-harness",
+  "excluded": [
+    "WeChat client and native Hook binaries",
+    "DSH installer",
+    "account credentials and runtime state",
+    "private personas and chat media"
+  ]
+}

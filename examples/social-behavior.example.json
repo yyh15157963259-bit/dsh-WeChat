@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "media": {
+    "voice": false,
+    "imageTransport": "native"
+  },
+  "proactive": {
+    "enabled": false,
+    "quietStart": 23,
+    "quietEnd": 8,
+    "minCheckMinutes": 30,
+    "maxCheckMinutes": 60,
+    "idleMinutes": 60,
+    "maxPerFriendDay": 1,
+    "maxDecisionsPerFriendDay": 3,
+    "maxGlobalDay": 10,
+    "maxDecisionsGlobalDay": 20,
+    "maxUnanswered": 2,
+    "unansweredHours": 24,
+    "silentHours": 6
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "platforms": {
+    "wechat": {
+      "enabled": true,
+      "adapter": {
+        "base_url": "ws://127.0.0.1:11229/ws",
+        "token": ""
+      },
+      "onebot": {
+        "self_id": 0,
+        "access_token": ""
+      },
+      "whitelist": {
+        "mode": "none",
+        "groups": [],
+        "private": []
+      },
+      "wake_mode": "hybrid",
+      "wake_words": [
+        "助手"
+      ],
+      "relationships": {
+        "owner": {
+          "id": "<OWNER_NUMERIC_ID>",
+          "name": "<OWNER_DISPLAY_NAME>",
+          "groups": [],
+          "support": true,
+          "praise": true
+        }
+      },
+      "owner_tasks": {
+        "enabled": false
+      }
+    }
+  },
+  "persona_name": "示例助手",
+  "roles": {}
+}

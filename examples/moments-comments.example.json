@@ -1,0 +1,17 @@
+{
+  "mode": "off",
+  "testAuthors": [],
+  "testPosts": [],
+  "pollMs": 300000,
+  "idleMs": 30000,
+  "minReplyMs": 120000,
+  "friendCooldownMs": 600000,
+  "maxPerHour": 8,
+  "maxPerDay": 30,
+  "maxPerFriendPost": 3,
+  "maxPerPost": 10,
+  "maxAgeMs": 86400000,
+  "maxReplyChars": 200,
+  "generationAttempts": 2,
+  "leaseMs": 180000
+}
