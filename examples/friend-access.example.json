@@ -1,0 +1,13 @@
+{
+  "wechat": {
+    "whitelist": { "mode": "none", "groups": [], "private": [] },
+    "friend_requests": {
+      "auto_accept": false,
+      "account": "wxid_fixture_self",
+      "enabled_since": 0,
+      "incoming_only": true,
+      "confirmation": "server_response_and_contact",
+      "retry_uncertain": false
+    }
+  }
+}

@@ -6,7 +6,8 @@
   "description": "Auditable WeChat to local AI and DeepSeek Harness social bridge",
   "scripts": {
     "check": "node scripts/verify-open-source.mjs",
-    "test": "node --test components/qq-bridge/tests/*.test.mjs"
+    "test": "node --test components/qq-bridge/tests/*.test.mjs tests/*.test.mjs",
+    "test:friends:python": "python tests/test_friend_inbox.py"
   },
   "license": "MIT"
 }

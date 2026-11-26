@@ -4,6 +4,9 @@ import { PAT_TYPE, FORWARD_TYPE, normalizeForwardedRecord } from '../components/
 import { stickerPolicy, cleanStickerLabel } from '../components/qq-bridge/src/core/sticker-policy.js';
 import { withAccountWriteLock } from '../components/qq-bridge/src/core/account-write-lock.mjs';
 import http from 'node:http';
+import { isSocialWechatSession, isBlockedWechatTarget } from '../components/qq-bridge/src/core/wechat-social-policy.js';
+import { allowsConversation } from '../components/qq-bridge/src/core/whitelist-policy.js';
+import { FriendAutoAccept } from './friend-auto-accept.mjs';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -63,7 +66,7 @@ export class HookOneBot {
     this.nativeToken = fs.readFileSync(path.join(this.directory, 'state', 'hook', 'native-token.txt'), 'utf8').trim();
     if (!/^[a-f0-9]{64}$/.test(this.nativeToken)) fail('HOOK_TOKEN_MISSING');
   }
-  allowed(kind, target) { return this.project.wechat.whitelist[kind === 'group' ? 'groups' : 'private'].map(String).includes(String(target)); }
+  allowed(kind, target) { return !isBlockedWechatTarget(kind,target) && allowsConversation(this.project.wechat.whitelist, kind, target); }
   async json(base, route, options = {}, timeout = 4000) {
     const response = await this.fetch(base.replace(/\/$/, '') + route, {
       ...options, redirect: 'error', signal: AbortSignal.timeout(timeout),
@@ -104,11 +107,12 @@ export class HookOneBot {
     return { account: reader.accountDirectory.toLowerCase(), selfId: onebotId(reader.ownWxid) };
   }
   async resolveTarget(kind, target) {
-    const data = await this.reader('/api/v1/sessions?limit=500');
+    const data = await this.reader('/api/v1/sessions?limit=500&targetId=' + encodeURIComponent(target) + '&kind=' + encodeURIComponent(kind));
     const matches = (data.sessions ?? []).filter(s => s.username &&
       (s.username.includes('@chatroom') ? 'group' : 'private') === kind &&
       String(conversationId(s.username, s.displayName)) === String(target));
     if (matches.length !== 1 || matches[0].username === this.ownWxid) fail('TARGET_MAPPING_AMBIGUOUS_OR_MISSING');
+    if (!isSocialWechatSession(matches[0].username)) fail('SYSTEM_CONVERSATION_NOT_SOCIAL');
     return matches[0].username;
   }
   async messages(wxid) {
@@ -256,6 +260,7 @@ export class HookOneBot {
   }
   incoming(payload) {
     this.reload();
+    if (!isSocialWechatSession(payload?.sessionId)) return null;
     if (payload?.event !== 'message.new' || ![1,3,47,PAT_TYPE,49,FORWARD_TYPE].includes(payload.type) || typeof payload.content !== 'string' || !payload.content.trim() || !payload.sessionId || !payload.talkerId || payload.isSend || payload.talkerId === this.ownWxid) return null;
     const forwardedRecord=[49,FORWARD_TYPE].includes(payload.type)?normalizeForwardedRecord(payload.forwardedRecord):null;
     if([49,FORWARD_TYPE].includes(payload.type) && !forwardedRecord)return null;
@@ -360,6 +365,16 @@ export class HookOneBot {
     });
     await new Promise((resolve, reject) => { this.server.once('error', reject); this.server.listen(this.project.ports.adapter, '127.0.0.1', resolve); });
     this.tasks = [this.connectOneBot(), this.receiveSse()];
+    this.friends = new FriendAutoAccept({ root: this.directory, account: this.ownWxid,
+      reader: route => this.reader(route),
+      native: (route, body) => this.json(this.hook.baseUrl, route, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: { Authorization: 'Bearer ' + this.nativeToken, 'Content-Type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }, 22000),
+    });
+    this.status.friendRequests = this.friends.status;
+    this.friends.start();
     let checking = false;
     this.healthTimer = setInterval(async () => {
       if (checking || this.stopped) return;
@@ -373,6 +388,7 @@ export class HookOneBot {
   async stop() {
     this.stopped = true; for (const controller of this.controllers) controller.abort();
     clearInterval(this.healthTimer);
+    this.friends?.stop();
     this.socket?.close();
     if (this.server) await new Promise(resolve => this.server.close(resolve));
     await Promise.allSettled(this.tasks ?? []);

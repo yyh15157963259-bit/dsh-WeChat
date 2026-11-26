@@ -24,6 +24,8 @@ from urllib.parse import parse_qs, urlsplit
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from wechat_friend_inbox import FriendInbox
+from wechat_social_policy import is_social_talker
 from wechat_media import clean_account_wxid
 from wechat_forwarded import FORWARD_TYPE, parse_forwarded_record
 from wechat_sticker_send import sticker_send_fields, sticker_receipt_md5, APPMSG_STICKER_TYPE, native_gif_bytes
@@ -31,6 +33,18 @@ from wechat_sticker import emoji_attributes, resolve_sticker_bytes
 from wechat_sticker_labels import StickerLabels, clean_label
 
 PAT_TYPE = (62 << 32) | 49
+
+
+def whitelist_allows(whitelist, kind, target):
+    mode = str((whitelist or {}).get('mode') or 'explicit').strip().lower()
+    value = str(target or '').strip()
+    if kind not in ('group', 'private') or not value.isdigit() or int(value) <= 0:
+        return False
+    if mode == 'none':
+        return False
+    if mode == 'all':
+        return True
+    return value in set(map(str, whitelist.get('groups' if kind == 'group' else 'private') or []))
 
 
 def parse_pat(content, sender, own_wxid):
@@ -97,6 +111,8 @@ def conversation_id(talker, names):
 
 
 def push_payload(talker, message, names, own_wxid):
+    if not is_social_talker(talker):
+        return None
     sender = message.get('senderUsername', '')
     if message.get('isSend'):
         return None
@@ -147,6 +163,7 @@ class Reader:
         if nt.verify_passphrase_native(self.passphrase, str(self.message_db)) is not True:
             raise RuntimeError('Selected account database credential verification failed')
         self.own_wxid = read_json(self.root / 'state' / 'wechat-io-config.json').get('self_wxid') or selected.rsplit('_', 1)[0]
+        self.friend_inbox = FriendInbox(nt, self.account, self.own_wxid, self.passphrase)
         self.names = {}
         self.refresh_names()
         self.clients = set()
@@ -179,6 +196,7 @@ class Reader:
         if not names:
             raise RuntimeError('Contact database could not be read')
         self.names = names
+        self.names_refreshed_at = time.monotonic()
 
     def open_messages(self):
         pairs, failures = nt.connect_message_shards_detailed(str(self.message_db), '', '', self.passphrase)
@@ -194,10 +212,12 @@ class Reader:
     def selected_talkers(self):
         settings = read_json(self.settings_file)
         project = read_json(self.root / 'config' / 'wechatagent.json')
-        ids = set(map(str, project['wechat']['whitelist']['groups'] + project['wechat']['whitelist']['private']))
+        whitelist = project['wechat']['whitelist']
         # The upstream selector is also used to discover numeric friend IDs.
-        return list(dict.fromkeys(list(settings.get('messagePushFilterList', [])) +
-            [talker for talker in self.names if conversation_id(talker, self.names) in ids]))
+        candidates = list(dict.fromkeys(list(settings.get('messagePushFilterList', [])) + list(self.names)))
+        return [talker for talker in candidates
+            if is_social_talker(talker) and whitelist_allows(whitelist, 'group' if '@chatroom' in talker else 'private',
+                conversation_id(talker, self.names))]
 
     def messages(self, talker, limit=100, from_time=None):
         if talker not in self.selected_talkers():
@@ -233,15 +253,23 @@ class Reader:
             for connection in connections:
                 connection.close()
 
-    def sessions(self, limit=100):
+    def sessions(self, limit=100, target_id=None, kind=None):
         # Avoid scanning unrelated message histories merely to list sessions.
+        talkers = self.selected_talkers()
+        if target_id is not None:
+            if not str(target_id).isdigit() or int(target_id) <= 0 or kind not in ('group', 'private'):
+                raise ValueError('INVALID_SESSION_TARGET')
+            talkers = [talker for talker in talkers
+                if ('group' if '@chatroom' in talker else 'private') == kind
+                and conversation_id(talker, self.names) == str(target_id)]
         return [{'username': talker, 'displayName': self.names.get(talker, talker),
-            'type': 1 if '@chatroom' in talker else 0} for talker in self.selected_talkers()][:limit]
+            'type': 1 if '@chatroom' in talker else 0} for talker in talkers][:limit]
 
     def image_talker_allowed(self, talker):
         config = read_json(self.root / 'config' / 'wechatagent.json')
         kind = 'groups' if '@chatroom' in talker else 'private'
-        return conversation_id(talker, self.names) in map(str, config['wechat']['whitelist'][kind])
+        return whitelist_allows(config['wechat']['whitelist'], 'group' if kind == 'groups' else 'private',
+            conversation_id(talker, self.names))
 
     def image_row(self, talker, descriptor):
         if not self.image_talker_allowed(talker):
@@ -405,13 +433,15 @@ class Reader:
         return {'id':image_id,'conversationKey':current,'sourceMd5':source_md5,'format':'gif','fields':fields,'path':str(file.resolve())}
 
     def poll(self):
-        since = self.started_at
+        since_by_talker = {}
         while not self.stop.is_set():
             try:
-                newest = since
+                if time.monotonic() - self.names_refreshed_at >= 15:
+                    self.refresh_names()
                 for talker in self.selected_talkers():
+                    newest = since_by_talker.get(talker, self.started_at)
                     # No historical replay on startup; retain a small overlap.
-                    messages = self.messages(talker, limit=0, from_time=max(self.started_at, since - 3))
+                    messages = self.messages(talker, limit=0, from_time=max(self.started_at, newest - 3))
                     for message in reversed(messages):
                         newest = max(newest, message.get('createTime', 0))
                         payload = push_payload(talker, message, self.names, self.own_wxid)
@@ -433,7 +463,7 @@ class Reader:
                                     self.clients.discard(client)
                         self.pushed += 1
                         print('Reader incoming ' + ('sticker' if payload['type'] == 47 else 'image' if payload['type'] == 3 else 'pat' if payload['type'] == PAT_TYPE else 'text') + '; OneBot conversation=' + conversation_id(talker, self.names), flush=True)
-                since = newest
+                    since_by_talker[talker] = newest
                 self.last_poll = time.time()
                 self.last_error = ''
             except Exception as error:
@@ -545,11 +575,22 @@ def serve(reader, port, token):
                         with reader.lock:
                             reader.clients.discard(client)
                     self.close_connection = True
+                elif url.path == '/api/v1/friend-requests':
+                    since = int(query.get('since', [str(int(time.time()))])[0])
+                    self.respond({'success': True, 'account': reader.own_wxid,
+                        'requests': reader.friend_inbox.scan(since)})
+                elif re.fullmatch(r'/api/v1/friend-requests/[a-f0-9]{64}', url.path):
+                    since = int(query.get('since', ['0'])[0])
+                    contact = reader.friend_inbox.scan(since, url.path.rsplit('/', 1)[1])
+                    if contact['currentFriend']:
+                        reader.refresh_names()
+                    self.respond({'success': True, **contact})
                 elif url.path == '/api/v1/sessions':
                     connections = reader.open_messages()
                     for connection in connections:
                         connection.close()
-                    self.respond({'success': True, 'sessions': reader.sessions(limit)})
+                    self.respond({'success': True, 'sessions': reader.sessions(limit,
+                        query.get('targetId', [None])[0], query.get('kind', [None])[0])})
                 elif url.path == '/api/v1/contacts':
                     keyword = query.get('keyword', [''])[0].casefold()
                     contacts = [{'username': talker, 'displayName': name} for talker, name in reader.names.items() if keyword in (talker + name).casefold()][:limit]
