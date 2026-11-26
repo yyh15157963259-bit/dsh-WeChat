@@ -1,4 +1,4 @@
-# 大肥鱼接入微信 / Bigfish WeChat Agent
+# dsh-WeChat
 
 一个把微信消息接入本地 AI 人格与 DeepSeek Harness（DSH）的可审计桥接层。它关注的不是“能自动回一句”，而是长期会话连续性、身份边界、发送回执、防重复、账号级写互斥和可控的主动社交。
 
