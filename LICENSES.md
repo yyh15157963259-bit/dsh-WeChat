@@ -8,8 +8,9 @@
 | `components/weflow-cli` | zhuobichen/weflow-cli | MIT；完整通知见组件 LICENSE |
 | `packages/dsh-social-bridge-plugin` | 本项目 DSH 接入层 | MIT，依赖 `@deepseek-ai/dsh-llm` 按其原许可 |
 | `scripts`、`tools`、`public` 中本项目新增代码 | 本项目 | 根目录 MIT |
+| `native/moments` 中本项目新增代码 | 本项目 | 根目录 MIT；不含上游宿主实现、客户端或第三方二进制 |
 | DSH 与 `@deepseek-ai/*` | DeepSeek Harness | MIT 或各包原许可 |
-| 微信客户端、微信 Hook、原生发送组件 | 独立第三方 | 不在本仓库分发；按各自许可单独取得 |
+| 微信客户端与完整微信 Hook 宿主 | 独立第三方 | 不在本仓库分发；按各自许可单独取得 |
 | 模型服务、TTS、搜索、图片和媒体依赖 | 各自服务或包 | 按各自条款和许可 |
 
 ## 未包含内容
@@ -23,6 +24,7 @@
 ## 上游致谢
 
 - WeChatAgent：<https://github.com/sourcepro5/WeChatAgent>
+- WeChat-Hook host compatibility reference：<https://github.com/aixed/WeChat-Hook>
 - qq-bridge：<https://github.com/Derpyu520/qq-bridge>
 - weflow-cli：<https://github.com/zhuobichen/weflow-cli>
 - DeepSeek Harness：<https://github.com/deepseek-ai/deepseek-harness>
